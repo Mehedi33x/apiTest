@@ -22,10 +22,18 @@ class AuthController extends Controller
             'password' => bcrypt($validated['password']),
         ]);
         $token = JWTAuth::fromUser($user);
-        return response()->json([
+        /* return response()->json([
             'token' => $token,
             'user' => new UserResource($user),
-        ]);
+        ]); */
+        return response()->json([
+            'status' => true,
+            'message' => 'User registered successfully.',
+            'access_token' => $token,
+            'token_type' => 'bearer',
+            'expires_in' => JWTAuth::factory()->getTTL() * 60,
+            'user' => new UserResource($user),
+        ], 201);
     }
     public function login(Request $request)
     {
@@ -34,19 +42,24 @@ class AuthController extends Controller
             return response()->json(['error' => 'Unauthorized'], 401);
         }
         return response()->json([
-            'token' => $token,
-            'user' => new UserResource(auth()->user()),
-        ]);
+            'status' => true,
+            'message' => 'Login successful.',
+            'access_token' => $token,
+            'token_type' => 'bearer',
+            'expires_in' => JWTAuth::factory()->getTTL() * 60,
+            'user' => new UserResource(auth('api')->user()),
+        ], 200);
     }
     public function user()
     {
-        
+
         return new UserResource(auth()->user()->load('posts'));
     }
 
     // Logout user
     public function logout()
     {
+        // dd(1);
         auth()->logout();
         return response()->json(['message' => 'Logged out']);
     }
