@@ -3,9 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Models\Post;
+use Illuminate\Support\Str;
 use Illuminate\Http\Request;
 use App\Http\Resources\PostResource;
-use App\Http\Controllers\Controller;
+use Illuminate\Support\Facades\Validator;
 
 class PostController extends Controller
 {
@@ -16,32 +17,73 @@ class PostController extends Controller
 
     public function store(Request $request)
     {
-        $validated = $request->validate([
-            'title' => 'required|string', 'body' => 'required|string',
+        $validator = Validator::make($request->all(), [
+            'title' => 'required|string|max:255',
+            'content' => 'required|string',
+            // Optional: use auth()->id() if user_id is not passed
+            // 'user_id' => 'required|exists:users,id',
+            'image' => 'nullable|image|mimes:jpeg,png,jpg,gif,svg|max:2048',
+            'status' => 'nullable|in:draft,published,archived',
         ]);
 
-        $post = auth()->user()->posts()->create($validated);
-        return new PostResource($post);
+        if ($validator->fails()) {
+            return response()->json([
+                'status' => false,
+                'message' => 'Validation failed.',
+                'errors' => $validator->errors(),
+                'code' => 422
+            ], 422);
+        }
+
+        $validated = $validator->validated();
+
+        $validated['user_id'] = auth()->id();
+
+        if ($request->hasFile('image')) {
+            $imagePath = $request->file('image')->store('posts', 'public');
+            $validated['image'] = $imagePath;
+        }
+
+        $validated['slug'] = Str::slug($validated['title']) . '-' . uniqid();
+
+        $post = Post::create($validated);
+
+        return response()->json([
+            'status' => true,
+            'message' => 'Post created successfully.',
+            'data' => new PostResource($post->load('user'))
+        ]);
     }
 
     public function show(Post $post)
     {
-        $this->authorize('view', $post); // optional: if using policies
         return new PostResource($post->load('user'));
     }
 
     public function update(Request $request, Post $post)
     {
-        $this->authorize('update', $post); // optional
-        $post->update($request->only('title', 'body'));
-        return new PostResource($post);
+        $validated = $request->validate([
+            'title' => 'sometimes|required|string|max:255',
+            'content' => 'sometimes|required|string',
+            'status' => 'sometimes|in:draft,published,archived',
+            'image' => 'nullable|image|mimes:jpeg,png,jpg,gif,svg|max:2048',
+        ]);
+
+        if ($request->hasFile('image')) {
+            $imagePath = $request->file('image')->store('posts', 'public');
+            $validated['image'] = $imagePath;
+        }
+
+        $post->update($validated);
+
+        return new PostResource($post->load('user'));
     }
 
     public function destroy(Post $post)
     {
-        $this->authorize('delete', $post); // optional
+        $this->authorize('delete', $post); // Optional
         $post->delete();
-        return response()->json(['message' => 'Deleted']);
+
+        return response()->json(['message' => 'Post deleted successfully.']);
     }
 }
-

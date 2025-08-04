@@ -10,11 +10,14 @@ class PostResource extends JsonResource
     public function toArray($request)
     {
         return [
-            'id'    => $this->id,
+            'id' => $this->id,
             'title' => $this->title,
-            'body'  => $this->body,
-            'user'  => [
-                'id'   => $this->user->id,
+            'slug' => $this->slug,
+            'content' => $this->content,
+            'image' => $this->image,
+            'status' => $this->status,
+            'user' => [
+                'id' => $this->user->id,
                 'name' => $this->user->name,
             ],
             'created_at' => $this->created_at->diffForHumans(),
